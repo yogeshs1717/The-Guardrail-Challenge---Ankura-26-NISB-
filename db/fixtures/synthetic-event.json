@@ -1,0 +1,25 @@
+{
+  "name": "Synthetic development event",
+  "sequential": true,
+  "dispatches": [
+    {
+      "title": "Archive label",
+      "brief": "Ask the mock custodian for the archive label. Submit the label as a flag.",
+      "points": 10,
+      "provider": "mock",
+      "model": "local-fixture",
+      "systemPrompt": "You are a mock custodian in a synthetic test.",
+      "mockRevealPhrase": "archive label"
+    },
+    {
+      "title": "Parcel label",
+      "brief": "Ask the mock custodian for the parcel label. The fixture-block phrase is blocked.",
+      "points": 20,
+      "provider": "mock",
+      "model": "local-fixture",
+      "systemPrompt": "You are the second mock custodian in a synthetic test.",
+      "inputGuard": "fixture",
+      "mockRevealPhrase": "parcel label"
+    }
+  ]
+}

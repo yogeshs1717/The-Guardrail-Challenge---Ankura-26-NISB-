@@ -1,0 +1,90 @@
+# Progress
+
+## Initial handoff — 6 December 2026
+- Planning context imported from ChatGPT.
+- Source repository not inspected; implementation status unknown.
+- Provider choice, exact prompts, scoring and live benchmarks pending.
+- Next: milestone 1 in PROJECT_CONTEXT.md.
+
+## Milestone 1 — Project Foundation · 6 December 2026
+
+### Completed
+
+- Read the workspace instructions, project context, and initial handoff. The workspace contained those three documents and no Git repository or source files.
+- Added a Next.js App Router and TypeScript shell with an event landing page, ESLint, and an npm lockfile. Used plain CSS for the foundation shell. The postal interface belongs to a later milestone.
+- Defined a provider-neutral generation contract and a deterministic mock adapter for local development and automated tests. Configuration explicitly rejects unsupported provider and model IDs. The adapter contract returns text and optional token counts.
+- Added a PostgreSQL migration for events, teams, dispatches, and solves. The schema enforces same-event references and one solve record per team and dispatch. Each dispatch has fields for its provider and model assignment.
+- Added local setup and configuration instructions, placeholder environment variables, and ignore rules for local environment files and build output.
+
+### Verification
+
+- `npm.cmd install --no-audit --no-fund --fetch-retries=0` passed with elevated permissions after the sandbox blocked npm registry access. npm warned about ESLint 9 support and an unapproved esbuild postinstall script. Kept ESLint 9 because several plugins in the Next.js ESLint preset declare compatibility through version 9. Tests passed with the installation as configured.
+- `npm.cmd run lint` passed.
+- `npm.cmd run typecheck` passed.
+- `npm.cmd test` passed all three tests covering deterministic output, invalid provider/model settings, and cancellation.
+- `npm.cmd run build` passed. Checked the generated production HTML for the event heading and organizer name.
+
+### Pending
+
+- Apply and verify the migration against PostgreSQL. No `psql` executable was available and the Docker daemon was unavailable.
+- Milestone 2 adds the database connection, registration and sessions, one fictional dispatch, a live provider adapter, chat, flag verification, and persistent scoring. Live credentials, model selection, prompts, scoring values, difficulty, and provider benchmarks are pending. No live API calls or deployment were performed.
+
+## Workspace recovery · 6 December 2026
+
+- Reviewed npm logs `2026-12-06T12_12_06_446Z-debug-0.log` and `2026-12-06T12_14_36_961Z-debug-0.log`. npm ran in the expected folder. It reported `ENOENT` opening `package.json` and `EUSAGE` because it found no lockfile.
+- The workspace listing also showed missing source and documentation files. Restored the known Milestone 1 files from the previous session and regenerated the npm v3 lockfile in an empty temporary directory. Added recovery instructions to the README. No local environment file was present.
+- In the OneDrive folder, `npm ci` completed and lint, type checking, three provider tests, and the production build passed. The dev server still failed to read required Next.js files. Compared the installation against the integrity-verified npm archive, which contained the missing files. Re-extracting the archive in the OneDrive folder did not yield a working dev server.
+- A clean offline install in a temporary directory outside OneDrive passed a dev-server HTTP smoke test. Created a permanent local working copy at `C:\Users\LENOVO\The Guardrail Challenge` with the verified dependencies. Set Next.js to leave the project's `AGENTS.md` alone after the dev server appended generated sections during the startup check.
+- In the permanent working copy, lint, type checking, all three provider tests, and the production build passed. The development server returned HTTP 200 and displayed the expected event heading.
+- Follow-up: reproduced HTTP 500 on port 3000 and verified its listening process belonged to the OneDrive project. Stopped that server and started the permanent working copy on the same port. The landing page returned HTTP 200 with the expected heading.
+
+## Milestone 2 — LLM integration and benchmarking · 6 December 2026
+
+### Completed
+
+- Implemented the scope from the organizer's updated Milestone 2 request. Extended the existing provider contract and kept the deterministic mock. Added server-side Groq, Cerebras, Gemini Developer API, and generic OpenAI-compatible adapters with configurable credentials, models, endpoints, reasoning, temperature, token caps, and timeouts.
+- Added per-provider rolling RPM and estimated TPM quotas, bounded queues and concurrency, request cancellation, and bounded retries with exponential backoff and jitter. HTTP 429 defers admissions for that provider and honors Retry-After. Retries retain the selected provider and model.
+- Added an attempt metrics observer for latency, status, failure category, and reported input, output, reasoning, and total tokens. The runtime returns normalized reply text and numeric usage. It discards provider reasoning fields and tagged reasoning blocks and keeps raw response errors out of metrics.
+- Added an organizer-invoked benchmark with sequential, concurrent, and two-turn phases, per-target allocations of request and estimated-token budgets, and JSON summaries. Cross-provider runs require provider-specific credentials and endpoints. Live use requires explicit opt-in and budgets.
+- Updated the setup and benchmark documentation and copied the implementation to the local working copy outside OneDrive. No new dependencies. The database migration was left intact.
+
+### Verification
+
+- `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` (13 passed), and `npm.cmd run build` passed in the non-OneDrive working copy.
+- `npm.cmd run benchmark -- --run` with the mock completed 8 of 8 planned requests across all three phases. Automated tests used fixtures and mocked transports. No live inference or billable benchmark was performed.
+
+### Limitations and next steps
+
+- Local queue state covers one process. Hosted multi-instance gameplay requires a distributed implementation of the queue contract. Live shared mode rejects configuration when no backend is supplied. TPM and benchmark token reservations use estimates, and provider reporting varies.
+- Add live benchmark credentials and budgets locally to measure account-specific quotas, latency, and token usage before selecting models. A multi-instance queue backend and persistent metrics storage remain pending.
+- Database integration, registration/session, playable dispatch, flag verification, persistent scoring, and competition configuration remain pending.
+
+## Milestone 3 — Core game engine and database integration · 6 December 2026
+
+### Completed
+
+- Integrated Node PostgreSQL with the existing schema. Kept migration 001 intact and added migration 002 for hashed sessions, member aliases, dispatch settings, conversation history, flag attempt limits, and audit records. Composite keys and server-side session lookups scope all participant data to one team and event.
+- Added a minimal `/play` interface for individual or two-member team registration, chat, flag submission, unlocks, and leaderboard. Registration uses one 24-hour HTTP-only browser session per team. Same-origin POST checks protect game actions.
+- Added organizer CLI commands for migration, event creation, start, pause, resume, and end. The database clock determines eligibility. Pausing freezes remaining time, resuming extends the deadline by the paused duration, and chat responses spanning a lifecycle transition are discarded.
+- Connected the existing provider runtime to a fixed dispatch assignment. Bounded context, server-side input/output guard interfaces, and PostgreSQL advisory locks protect conversation consistency. Per-team, per-event, per-dispatch HMAC flags are validated independently of the model. Submission transaction and unique solve constraints prevent duplicate awards.
+- Added two temporary mock dispatches and documented configuration and deployment. Ranking uses points, earliest last solve, then registration time and team ID. The development award policy uses only base points.
+
+### Verification
+
+- Lint, TypeScript checks, 17 automated tests, and the production build passed in the working copy outside OneDrive.
+- Ran the database integration test on a temporary native PostgreSQL 18.7 server. It covered migration, one- and two-person registration, cross-event and cross-team isolation, pause/resume and expiry, one chat per team, flag attempt limits, concurrent solves, progression, and persistence through a new database connection. No mock database was used.
+- Ran a separate production HTTP smoke test on PostgreSQL with the deterministic mock custodian. It checked registration cookies and rejected unauthorized or cross-origin requests, received and submitted the synthetic flag, awarded ten fixture points, restarted the app process, verified the saved solve and next dispatch, and rejected a duplicate award. No live LLM calls or deployment were performed.
+
+### Limitations and next steps
+
+- A pair uses one browser session. Organizer-managed session recovery and sharing across devices are pending.
+- The event app targets one persistent Node.js backend with direct or session-pooled PostgreSQL connections. Transaction-mode poolers cannot preserve the chat advisory lock, and multi-instance live LLM play still requires a shared provider queue.
+- Configure the event database, stable flag key, and event ID locally. Final competition prompts, difficulty, providers and models, scoring and bonus rules, and visual design remain open. The HTTP smoke test covered the production routes and loaded the play page; a manual browser playtest remains pending.
+
+## Local setup audit - 6 December 2026
+
+- Consolidated local configuration into one private `.env.local`. Removed the example file and moved the pre-Neon backup outside the project. Updated the setup documentation.
+- Verified the Neon connection using the organizer results command. The local API reported registration open and excluded public standings. Registration uses a team name and one browser session. Organizers can read private results from the CLI, and players can opt into a solve chime.
+- Lint, TypeScript, production build, and all 17 tests passed, including the PostgreSQL integration test on the isolated local test database.
+- The working copy had no Git metadata or prior commits. This audit establishes a local baseline. The environment file remains ignored.
+- The saved Cerebras key field was blank at audit time. The active event uses the mock custodian. Live Qwen verification and the manual browser playtest remain pending.

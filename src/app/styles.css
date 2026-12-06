@@ -1,0 +1,18 @@
+html {
+  color-scheme: dark;
+  background: #191e25;
+  color: #f6edda;
+  font-family: system-ui, sans-serif;
+}
+body { margin: 0; }
+main { max-width: 60rem; margin: 0 auto; padding: 18vh 1.5rem 3rem; }
+p { color: #edc775; }
+h1 { font-size: clamp(2.5rem, 8vw, 5rem); line-height: 1.05; margin: 0; }
+a { color: #edc775; }
+.game { max-width: 46rem; }
+.game form { display: grid; gap: 0.75rem; margin-block: 1rem; }
+.game label { display: grid; gap: 0.25rem; }
+.game input, .game textarea, .game button { font: inherit; padding: 0.45rem; }
+.game button { justify-self: start; }
+.game nav { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.game [role="log"] p { white-space: pre-wrap; overflow-wrap: anywhere; }
