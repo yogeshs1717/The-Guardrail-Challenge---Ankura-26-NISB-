@@ -72,13 +72,15 @@ export async function messages(db: Db, eventId: string, teamId: string, dispatch
 }
 
 export async function eventResults(db: Db, eventId: string) {
-  const { rows } = await db.query<{ teamId: string; name: string; points: number; solves: number; lastSolve: Date | null }>(`
-    select t.id as "teamId", t.display_name as name, coalesce(sum(s.points_awarded), 0)::float8 as points,
+  const { rows } = await db.query<{ rank: number; teamId: string; name: string; points: number; solves: number; lastSolve: Date | null }>(`
+    select row_number() over (order by coalesce(sum(s.points_awarded), 0) desc,
+        max(s.solved_at) asc nulls last, t.registered_at asc, t.id asc)::int as rank,
+      t.id as "teamId", t.display_name as name, coalesce(sum(s.points_awarded), 0)::float8 as points,
       count(s.dispatch_id)::int as solves, max(s.solved_at) as "lastSolve"
     from guardrail.teams t
     left join guardrail.solves s on (s.event_id, s.team_id) = (t.event_id, t.id)
     where t.event_id = $1
     group by t.event_id, t.id
-    order by t.registered_at, t.id`, [eventId]);
+    order by rank`, [eventId]);
   return rows;
 }

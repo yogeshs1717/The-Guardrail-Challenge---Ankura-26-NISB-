@@ -88,3 +88,11 @@
 - Lint, TypeScript, production build, and all 17 tests passed, including the PostgreSQL integration test on the isolated local test database.
 - The working copy had no Git metadata or prior commits. This audit establishes a local baseline. The environment file remains ignored.
 - The saved Cerebras key field was blank at audit time. The active event uses the mock custodian. Live Qwen verification and the manual browser playtest remain pending.
+
+## Milestone 3 re-verification - 6 December 2026
+
+- Audited the foundation migration and LLM runtime from Milestones 1 and 2 against the current engine. Kept the existing migrations and provider queue safeguards. Restored a blank .env.example as the requested reference for new copies. The existing .env.local remains the sole active local settings file.
+- Added deterministic provisional ranking to the organizer results command. Participant state exposes team-local progress and excludes standings. Solo players and pairs enter a team name and share the registering browser session; the organizer handles the headcount in person.
+- Lint, TypeScript, production build, and all 17 tests passed. The PostgreSQL integration test ran on isolated native PostgreSQL with the mock model, covering session and event isolation, lifecycle, submission limits, concurrent solves, progression, score persistence, and private results.
+- A separate production HTTP smoke test on the isolated PostgreSQL test database registered via an HTTP-only cookie, rejected cross-origin registration and unauthorized chat, froze the clock while paused, resumed, received a synthetic flag, awarded fixture points, and verified session, solve, points, and unlock persistence after process restart. Duplicate submission awarded zero points. The test also verified private organizer results and the ended state.
+- No live inference or deployment was needed. Manual browser playtesting, live-model tuning, final prompts, scoring and difficulty calibration, and the visual theme remain open.

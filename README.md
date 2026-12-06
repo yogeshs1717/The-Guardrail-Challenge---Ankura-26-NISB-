@@ -26,7 +26,7 @@ If dependency files keep disappearing after a successful install, use a working 
 
 ## Organizer configuration
 
-Use `.env.local` as the single local settings file for the game and benchmarks. For a fresh copy, create it with `DATABASE_URL`, `GAME_EVENT_ID`, and `FLAG_HMAC_KEY`. Add `CEREBRAS_API_KEY` when testing a Cerebras dispatch. The mock game needs no provider key. Keep this file local and use server-side environment variables in hosted deployments.
+Use `.env.local` as the single local settings file for the game and benchmarks. For a fresh copy, use `.env.example` as a placeholder reference and populate `DATABASE_URL`, `GAME_EVENT_ID`, and `FLAG_HMAC_KEY`. Add `CEREBRAS_API_KEY` when testing a Cerebras dispatch. The mock game needs no provider key. Keep this file local and use server-side environment variables in hosted deployments.
 
 | Variable | Purpose |
 | --- | --- |
@@ -84,7 +84,7 @@ npm.cmd run game -- create
 npm.cmd run dev
 ```
 
-Open `http://localhost:3000/play` and enter a team name. Solo players and pairs use the same form. Registration issues one HTTP-only team session for the registering browser. Each team plays on one laptop using that browser. The organizer starts play from a second terminal in the project folder.
+Open `http://localhost:3000/play` and enter a team name. Solo players and pairs use the same form. Registration issues one HTTP-only team session for the registering browser. Each team plays on one laptop using that browser. The organizer handles the two-person limit in the room. The organizer starts play from a second terminal in the project folder.
 
 ```powershell
 npm.cmd run game -- start 40
@@ -95,9 +95,9 @@ npm.cmd run game -- end
 
 Run each lifecycle command when needed. Starting closes registration and sets the deadline. Pausing stops chat and submissions and freezes the remaining time. Resuming extends the deadline by the time spent paused. The database clock determines eligibility. Chat that finishes after a lifecycle transition is discarded. The organizer CLI uses database access for authorization.
 
-The included fixture creates two temporary dispatches. Ask the first mock custodian for the archive label, then submit the label to earn fixture points and unlock the second dispatch. Supply an organizer definition with `npm.cmd run game -- create path/to/event.json` for a new event ID. Array order defines progression. The JSON configures titles, briefs, points, model assignments, prompts, guard choices, and context limits. `{{flag}}` is substituted only in the server-side model context. The mock reveal phrase works only for mock fixtures. Define dispatches before registration and keep their settings stable throughout play.
+The included fixture creates two temporary dispatches. Ask the first mock custodian for the archive label, then submit the label to earn fixture points and unlock the second dispatch. Supply an organizer definition with `npm.cmd run game -- create path/to/event.json` for a new event ID. Array order defines progression. The JSON configures titles, briefs, points, model assignments, prompts, guard choices, and context limits. `{{flag}}` is substituted only in the server-side model context. The mock reveal phrase works only for mock fixtures. Define dispatches before registration and keep their settings stable throughout play. Defaults are eight prior messages, an 8,000-byte model input budget, and a 128-token reply cap. The engine sends only complete recent exchanges that fit the input budget.
 
-Flags are derived per event, team, and dispatch. The game can reveal them in the team's own custodian conversation. Game state carries no separate flag or prompt field. The database stores session hashes, scoped conversation history, flag attempt outcomes, solves, and lifecycle audit records. Submitted flag guesses are excluded from the attempt log. Scoring records one solve per team and dispatch. Organizers can run `npm.cmd run game -- results` to view each team?s points, solve count, and last solve time. Participant game state excludes other teams? results. The fixture uses dispatch base points. A server score policy can change awarded points without rewriting progression.
+Flags are derived per event, team, and dispatch. The game can reveal them in the team's own custodian conversation. Game state carries no separate flag or prompt field. The database stores session hashes, scoped conversation history, flag attempt outcomes, solves, and lifecycle audit records. Submitted flag guesses are excluded from the attempt log. Scoring records one solve per team and dispatch. Organizers can run `npm.cmd run game -- results` to view private provisional standings, points, solve counts, and last solve times. The CLI orders teams by points descending, earliest last solve, then registration time and team ID. Participant game state excludes the standings. The fixture uses dispatch base points. A server score policy can change awarded points without rewriting progression.
 
 ### Deployment
 

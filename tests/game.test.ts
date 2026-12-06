@@ -149,7 +149,10 @@ test("PostgreSQL integration: lifecycle, isolated sessions and history, concurre
       assert.deepEqual(restored.active?.history.map(entry => entry.role), ["user", "assistant"]);
       assert.equal("leaderboard" in restored, false);
       const results = await eventResults(reopened, eventId);
-      const alphaResult = results.find(result => result.name === "Alpha");
+      assert.deepEqual(results.map(({ rank, name }) => ({ rank, name })), [
+        { rank: 1, name: "Alpha" }, { rank: 2, name: "Beta" },
+      ]);
+      const [alphaResult] = results;
       assert.equal(alphaResult?.points, 10);
       assert.equal(alphaResult?.solves, 1);
       assert.ok(alphaResult?.lastSolve instanceof Date);
