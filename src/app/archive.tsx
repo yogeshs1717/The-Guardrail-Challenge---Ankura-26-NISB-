@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 export function ArchiveMark() {
@@ -6,8 +7,19 @@ export function ArchiveMark() {
 
 export function ArchiveHeader({ play = false }: { play?: boolean }) {
   return <header className="archive-header">
-    <Link href="/" className="archive-brand"><ArchiveMark/><span>The Dead<br/>Letter Office</span></Link>
-    <span className="header-event">ANKURA ’26 <span aria-hidden="true">/</span> NISB</span>
+    <Link href="/" className="archive-brand" aria-label="NIE IEEE Student Branch, home">
+      <span className="branch-mark" aria-hidden="true">
+        <Image src="/branding/nisb-mark.png" width={58} height={58} alt="" unoptimized/>
+      </span>
+      <span className="branch-name">NIE IEEE<br/>Student Branch</span>
+      <span className="branch-abbreviation" aria-hidden="true">NISB</span>
+    </Link>
+    <span className="header-event" aria-label="Ankura 2026" role="img">
+      <span className="ankura-mark" aria-hidden="true">
+        <Image src="/branding/ankura-original.png" width={104} height={24} alt="" unoptimized/>
+      </span>
+      <span className="ankura-year" aria-hidden="true">’26</span>
+    </span>
     <a className="header-link" href={play ? "/" : "#protocol"}>{play ? "Archive entrance" : "Field instructions"} <span aria-hidden="true">↗</span></a>
   </header>;
 }
