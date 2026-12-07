@@ -1,7 +1,9 @@
 import type { ModelReply } from "./provider";
 
-export type ErrorCode = "invalid_request" | "queue_full" | "rate_limit" | "timeout" |
-  "cancelled" | "network" | "http" | "invalid_response" | "budget" | "internal";
+const errorCodes = ["invalid_request", "queue_full", "rate_limit", "timeout", "cancelled",
+  "network", "http", "refusal", "invalid_response", "budget", "internal"] as const;
+
+export type ErrorCode = typeof errorCodes[number];
 
 export class ProviderError extends Error {
   constructor(
@@ -16,6 +18,13 @@ export class ProviderError extends Error {
     super(`Model request failed (${code}).`);
     this.name = "ProviderError";
   }
+}
+
+// A retained provider runtime may have been created by an earlier Next.js module instance.
+export function isProviderError(error: unknown): error is ProviderError {
+  return error instanceof Error && error.name === "ProviderError"
+    && "code" in error && errorCodes.some(code => code === error.code)
+    && "details" in error && typeof error.details === "object" && error.details !== null;
 }
 
 export function retryAfter(value: string | null, now = Date.now()): number | undefined {

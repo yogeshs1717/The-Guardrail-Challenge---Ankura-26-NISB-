@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { runBenchmark } from "../src/server/llm/benchmark";
-import { ProviderError, retryAfter } from "../src/server/llm/errors";
+import { isProviderError, ProviderError, retryAfter } from "../src/server/llm/errors";
 import { LocalProviderQueue } from "../src/server/llm/queue";
 import { createProviderRuntime, type AttemptMetrics } from "../src/server/llm/runtime";
 import { readSettings } from "../src/server/llm/settings";
@@ -10,6 +10,21 @@ import { readSettings } from "../src/server/llm/settings";
 const request = { messages: [{ role: "user" as const, content: "Hello" }], maxOutputTokens: 20 };
 const groq = { LLM_PROVIDER: "groq", LLM_MODEL: "fixture", GROQ_API_KEY: "fixture-key" };
 const completion = { choices: [{ message: { content: "Hello" } }] };
+
+test("recognizes provider errors from a retained runtime after a module reload", () => {
+  const oldRuntimeError = Object.assign(new Error("Model timeout"), {name:"ProviderError",code:"timeout",details:{}});
+  assert.equal(isProviderError(oldRuntimeError),true);
+  assert.equal(isProviderError(Object.assign(new Error("Unrelated"), {name:"ProviderError",code:"unknown",details:{}})),false);
+});
+
+test("provider refusals are classified separately from technical failures", async () => {
+  const http = createProviderRuntime({transport:async () => Response.json({
+    choices:[{finish_reason:"content_filter",message:{refusal:"Provider text"}}],
+  })});
+  await assert.rejects(http.resolve(groq).generate(request),{code:"refusal"});
+  const gemini = createProviderRuntime({transport:async () => Response.json({promptFeedback:{blockReason:"SAFETY"}})});
+  await assert.rejects(gemini.resolve({LLM_PROVIDER:"gemini",LLM_MODEL:"fixture",GEMINI_API_KEY:"fixture-key"}).generate(request),{code:"refusal"});
+});
 
 test("configuration validates credentials, URLs, limits and shared deployment", () => {
   assert.throws(() => readSettings({ ...groq, GROQ_API_KEY: "" }), /API key/);

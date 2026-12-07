@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "benchmark": "tsx scripts/benchmark.ts",
-    "game": "tsx scripts/game.ts"
+    "game": "tsx scripts/game.ts",
+    "admin:password": "tsx scripts/admin-password.ts"
   },
   "dependencies": {
     "next": "^16.0.0",

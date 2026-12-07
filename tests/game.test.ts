@@ -105,6 +105,8 @@ test("PostgreSQL integration: lifecycle, isolated sessions and history, concurre
     const [first, second] = initial.dispatches;
     assert.deepEqual(initial.dispatches.map(entry => entry.unlocked), [true, false]);
     assert.equal(initial.active?.id, first.id);
+    assert.equal(initial.team?.score, 0);
+    assert.equal(initial.standings, null);
     assert.ok(!JSON.stringify(initial).includes("You are a mock custodian"));
     await assert.rejects(game.chat(undefined, first.id, "archive label"), { status: 401 });
     await assert.rejects(game.chat(foreign, first.id, "archive label"), { status: 401 });
@@ -147,6 +149,9 @@ test("PostgreSQL integration: lifecycle, isolated sessions and history, concurre
     try {
       const restored = await createGame({ ...options, pool: reopened }).state(alpha, first.id);
       assert.deepEqual(restored.active?.history.map(entry => entry.role), ["user", "assistant"]);
+      assert.equal(restored.team?.score, 10);
+      const published = await createGame({ ...options, pool: reopened, showStandings: true }).state(alpha);
+      assert.deepEqual(published.standings?.[0], { rank: 1, name: "Alpha", points: 10 });
       assert.equal("leaderboard" in restored, false);
       const results = await eventResults(reopened, eventId);
       assert.deepEqual(results.map(({ rank, name }) => ({ rank, name })), [

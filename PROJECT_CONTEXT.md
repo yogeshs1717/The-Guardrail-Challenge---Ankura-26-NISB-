@@ -23,8 +23,9 @@ Latest planning scenario: 8 teams, 40 minutes, one message every 15 seconds per 
 2. One working vertical slice: registration/session, one fictional dispatch, real API adapter, chat, flag verification and persistent score. Organizer adds API key locally.
 3. Game engine: levels, admin controls, timer, scoreboard, rate limiting and usage logging.
 4. Postal theme and accessible envelope reveal, mobile/responsive UI.
-5. Organizer-approved challenge configuration, model benchmarks and difficulty calibration.
-6. Full dry run, load testing, restart persistence, error handling, production build and deployment instructions. Do not claim deployment or live model testing unless verified.
+5. Configurable draft challenges, server-side template variables and guardrails, and an isolated organizer playground.
+6. Authenticated organizer control centre, event lifecycle, public projector rankings, recovery codes, monitoring, and versioned competition settings.
+7. Organizer content sign-off, live provider evaluation, venue dry run, and deployment. Do not claim deployment or live model testing unless verified.
 
-## First task
-Implement milestone 1 only, with concise explanation of files, commands, actual tests and any unresolved setup. Do not finalize prompts or model choice, or introduce paid dependencies without approval. Update PROGRESS.md.
+## Organizer handoff
+The organizer chooses final prompts, providers, scoring, and difficulty through the current competition workflow. See README.md for operation and PROGRESS.md for test evidence and remaining work. Update PROGRESS.md.

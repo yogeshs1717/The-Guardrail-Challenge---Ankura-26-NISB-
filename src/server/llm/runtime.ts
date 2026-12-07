@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { setTimeout as sleep } from "node:timers/promises";
-import { ProviderError, type ErrorCode } from "./errors";
+import { isProviderError, ProviderError, type ErrorCode } from "./errors";
 import { createHttpProvider } from "./http";
 import { mockProvider } from "./mock";
 import type { ModelMessage, ModelProvider, ModelReply, ModelRequest } from "./provider";
@@ -43,7 +43,7 @@ function validate(request: ModelRequest, ceiling: number) {
 function classify(error: unknown, timeout: AbortSignal, caller?: AbortSignal): ProviderError {
   if (caller?.aborted) return new ProviderError("cancelled");
   if (timeout.aborted) return new ProviderError("timeout");
-  return error instanceof ProviderError ? error : new ProviderError("internal");
+  return isProviderError(error) ? error : new ProviderError("internal");
 }
 
 function wrap(adapter: ModelProvider, settings: ModelSettings, queue: ProviderQueue, options: RuntimeOptions): ModelProvider {
@@ -63,6 +63,7 @@ function wrap(adapter: ModelProvider, settings: ModelSettings, queue: ProviderQu
             const started = performance.now();
             const report = (details: Pick<AttemptMetrics, "error" | "status" | "usage">) => {
               try {
+                request.observeAttempt?.({ latencyMs:performance.now()-started,estimatedTokens:reserved,usage:details.usage,error:details.error });
                 options.observe?.({
                   providerId: adapter.providerId, modelId: adapter.modelId,
                   latencyMs: performance.now() - started, ...details,
@@ -101,6 +102,10 @@ function wrap(adapter: ModelProvider, settings: ModelSettings, queue: ProviderQu
 export function createProviderRuntime(options: RuntimeOptions = {}) {
   const queues = new Map<string, { signature: string; queue: ProviderQueue }>();
   return {
+    status(provider: string) {
+      const queue = queues.get(provider)?.queue;
+      return queue instanceof LocalProviderQueue ? queue.status() : null;
+    },
     resolve(env: Environment): ModelProvider {
       const settings = readSettings(env);
       const mock = settings.providerId === "mock";

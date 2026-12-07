@@ -8,12 +8,16 @@ export async function migrate(pool: Pool) {
     const migrations = [
       ["guardrail.events", "db/migrations/001_foundation.sql"],
       ["guardrail.audit_log", "db/migrations/002_game.sql"],
+      ["guardrail.admin_sessions", "db/migrations/003_organizer.sql"],
+      ["guardrail.events", "db/migrations/004_event_archive.sql", "archived_at"],
     ];
     await client.query("select pg_advisory_lock(51072432)");
     try {
-      for (const [relation, path] of migrations) {
+      for (const [relation, path, column] of migrations) {
         const { rows: [row] } = await client.query<{ applied: boolean }>(
-          "select to_regclass($1) is not null as applied", [relation]);
+          `select case when $2::text is null then to_regclass($1) is not null else exists (
+            select 1 from pg_attribute where attrelid=to_regclass($1) and attname=$2 and not attisdropped
+          ) end as applied`, [relation, column ?? null]);
         if (!row.applied) await client.query(await readFile(path, "utf8"));
       }
     } catch (error) {

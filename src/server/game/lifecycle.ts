@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { transaction, withClient } from "./db";
+import { snapshot } from "../admin/challenges";
 import { GameError } from "./security";
 
 export type EventRow = {
@@ -11,9 +12,20 @@ export type EventRow = {
   paused_at: Date | null;
   clock_version: number;
   sequential: boolean;
+  kind?: "test" | "competition";
+  registration_open?: boolean;
+  participation?: "individual" | "teams";
+  max_team_size?: number;
+  duration_minutes?: number;
+  solve_bonus?: number;
+  public_board?: boolean | null;
+  version?: number;
+  archived_at?: Date | null;
 };
 
-export function eventView(event: EventRow, now: Date) {
+export function eventView(event: EventRow, now: Date): {
+  name: string; status: "registration" | "active" | "paused" | "ended"; remainingMs: number | null;
+} {
   const remaining = event.closes_at
     ? Math.max(0, event.closes_at.getTime() - (event.status === "paused" ? event.paused_at ?? now : now).getTime())
     : null;
@@ -26,7 +38,7 @@ export function eventView(event: EventRow, now: Date) {
 export async function readEvent(db: Pool | PoolClient, eventId: string, lock?: "share" | "update") {
   const locking = lock === "update" ? "for update" : lock === "share" ? "for share" : "";
   const { rows: [event] } = await db.query<EventRow>(`
-    select id, name, status, opens_at, closes_at, paused_at, clock_version, sequential
+    select *
     from guardrail.events where id = $1 ${locking}`, [eventId]);
   if (!event) throw new GameError(503, "Event is not configured.");
   return event;
@@ -42,13 +54,14 @@ export function requireActive(event: EventRow, now: Date) {
 }
 
 export async function changeEvent(
-  db: Pool, eventId: string, action: "start" | "pause" | "resume" | "end", durationMinutes = 40,
+  db: Pool, eventId: string, action: "start" | "pause" | "resume" | "end", durationMinutes?: number,
 ) {
-  if (action === "start" && (!Number.isSafeInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 480)) {
+  if (action === "start" && durationMinutes !== undefined && (!Number.isSafeInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 480)) {
     throw new GameError(400, "Duration must be 1 to 480 minutes.");
   }
   return withClient(db, client => transaction(client, async () => {
     const event = await readEvent(client, eventId, "update");
+    if (event.archived_at) throw new GameError(409, "Archived events are read-only.");
     const now = await databaseNow(client);
     const { status } = eventView(event, now);
     let next: EventRow["status"];
@@ -58,11 +71,10 @@ export async function changeEvent(
     switch (action) {
       case "start": {
         if (status !== "registration") throw new GameError(409, "Registration has already closed.");
-        const { rowCount } = await client.query("select 1 from guardrail.dispatches where event_id = $1 limit 1", [eventId]);
-        if (!rowCount) throw new GameError(409, "Configure dispatches before starting.");
+        await snapshot(client,eventId,"Initial competition configuration");
         next = "running";
         opens = now;
-        closes = new Date(now.getTime() + durationMinutes * 60_000);
+        closes = new Date(now.getTime() + (durationMinutes ?? event.duration_minutes ?? 40) * 60_000);
         break;
       }
       case "pause":
@@ -86,7 +98,7 @@ export async function changeEvent(
     }
     await client.query(`
       update guardrail.events set status = $2, opens_at = $3, closes_at = $4, paused_at = $5,
-        clock_version = clock_version + 1 where id = $1`, [eventId, next, opens, closes, paused]);
+        clock_version = clock_version + 1, registration_open = false where id = $1`, [eventId, next, opens, closes, paused]);
     await client.query("insert into guardrail.audit_log (event_id, action) values ($1, $2)", [eventId, action]);
   }));
 }

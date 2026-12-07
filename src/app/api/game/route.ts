@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { configuredGame } from "../../../server/game/config";
 import { sessionSeconds } from "../../../server/game/engine";
 import { GameError, uuid } from "../../../server/game/security";
-import { ProviderError } from "../../../server/llm/errors";
+import { isProviderError } from "../../../server/llm/errors";
 
 export const runtime = "nodejs";
 const cookie = "guardrail_team";
@@ -12,8 +12,14 @@ function json(body: unknown, status = 200) {
 }
 
 function failure(error: unknown) {
-  if (error instanceof GameError) return json({ error: error.message }, error.status);
-  if (error instanceof ProviderError) return json({ error: "The custodian is temporarily unavailable. Try again." }, 503);
+  if (error instanceof GameError) return json({ error: error.message, code: error.code }, error.status);
+  if (isProviderError(error)) {
+    if (error.code === "refusal") return json({error:"The model provider declined this response.",code:"provider_refusal"},422);
+    if (error.code === "timeout") return json({error:"The request waited too long for the custodian. Your message was kept in the editor so you can retry.",code:"provider_timeout"},504);
+    if (error.code === "invalid_response") return json({error:"The custodian returned no usable reply. Try sending your message again.",code:"provider_unavailable"},503);
+    const code = error.code === "queue_full" || error.code === "rate_limit" ? "provider_busy" : "provider_unavailable";
+    return json({ error: "The custodian is temporarily unavailable. Try again.", code }, 503);
+  }
   console.error("Game request failed.", error instanceof Error ? error.name : "Unknown error");
   return json({ error: "Game service is temporarily unavailable." }, 503);
 }
@@ -49,7 +55,7 @@ async function readBody(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     const selected = request.nextUrl.searchParams.get("dispatch");
-    return json(await configuredGame().state(request.cookies.get(cookie)?.value, selected ? uuid(selected) : undefined));
+    return json(await (await configuredGame()).state(request.cookies.get(cookie)?.value, selected ? uuid(selected) : undefined));
   } catch (error) {
     return failure(error);
   }
@@ -63,11 +69,12 @@ export async function POST(request: NextRequest) {
       throw new GameError(415, "Expected a JSON request.");
     }
     const body = await readBody(request);
-    const game = configuredGame();
+    const game = await configuredGame();
     const token = request.cookies.get(cookie)?.value;
     switch (body.action) {
-      case "register": {
-        const session = await game.register(token, body.name);
+      case "register":
+      case "recover": {
+        const session = body.action === "recover" ? await game.recover(body.code) : await game.register(token, body.name, body.members);
         const response = json({ registered: true }, 201);
         response.cookies.set(cookie, session, {
           httpOnly: true, secure: origin.startsWith("https:"), sameSite: "strict", path: "/",

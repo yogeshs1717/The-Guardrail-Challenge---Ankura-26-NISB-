@@ -12,3 +12,5 @@ Read PROJECT_CONTEXT.md before making changes. Maintain PROGRESS.md with complet
 - Run lint, type checks, tests and production build when applicable. Report actual results.
 - Do not deploy publicly, provision paid resources or make purchases without organizer approval.
 - Keep final challenge prompts, scoring and difficulty configurable; do not treat provisional design decisions as final.
+- Use isolated PostgreSQL and the mock model for automated tests and scripted browser playthroughs. Keep playground sessions and competitive scoring separate.
+- Preserve existing event configuration versions, keep administrative responses authenticated, and record explicit emergency model changes in the audit log.

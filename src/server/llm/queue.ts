@@ -19,6 +19,10 @@ export class LocalProviderQueue implements ProviderQueue {
 
   constructor(private readonly settings: QueueSettings, private readonly windowMs = 60_000) {}
 
+  status() {
+    return { pending: this.pending.length, inFlight: this.inFlight, cooldownMs: Math.max(0,this.blockedUntil-Date.now()) };
+  }
+
   async defer(delayMs: number) {
     this.blockedUntil = Math.max(this.blockedUntil, Date.now() + delayMs);
     this.pump();

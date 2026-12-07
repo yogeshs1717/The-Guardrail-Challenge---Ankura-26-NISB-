@@ -1,20 +1,21 @@
 import { Pool, type PoolClient } from "pg";
 import { GameError } from "./security";
 
-let pool: Pool | undefined;
+const processDatabase = globalThis as typeof globalThis & { guardrailPool?: Pool };
 
 export function gamePool() {
   if (!process.env.DATABASE_URL) throw new GameError(503, "Game database is not configured.");
-  if (!pool) {
-    pool = new Pool({
+  if (!processDatabase.guardrailPool) {
+    const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
       max: 24,
       connectionTimeoutMillis: 5_000,
       statement_timeout: 5_000,
     });
     pool.on("error", () => console.error("An idle game database connection closed unexpectedly."));
+    processDatabase.guardrailPool = pool;
   }
-  return pool;
+  return processDatabase.guardrailPool;
 }
 
 export async function transaction<T>(client: PoolClient, operation: () => Promise<T>) {

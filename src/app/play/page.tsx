@@ -1,5 +1,6 @@
+import { ArchiveHeader } from "../archive";
 import { Game } from "./game";
 
 export default function PlayPage() {
-  return <main><h1>The Guardrail Challenge</h1><Game /></main>;
+  return <div className="play-shell"><ArchiveHeader play/><main id="main"><Game/></main></div>;
 }

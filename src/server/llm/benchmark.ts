@@ -1,4 +1,4 @@
-import { ProviderError } from "./errors";
+import { isProviderError, ProviderError } from "./errors";
 import type { ModelMessage } from "./provider";
 import { createProviderRuntime, type AttemptMetrics } from "./runtime";
 import { integer, type Environment } from "./settings";
@@ -117,7 +117,7 @@ export async function runBenchmark(env: Environment, allowLive: boolean, transpo
       } catch (error) {
         results.push({
           latencyMs: performance.now() - start,
-          error: error instanceof ProviderError ? error.code : "internal",
+          error: isProviderError(error) ? error.code : "internal",
         });
         return undefined;
       }

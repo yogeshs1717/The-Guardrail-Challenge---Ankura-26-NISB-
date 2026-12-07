@@ -37,6 +37,12 @@ function normalize(payload: unknown, gemini: boolean): ModelReply {
   const normalizedUsage = [inputTokens, outputTokens, reasoningTokens, totalTokens].some(value => value !== undefined)
     ? { inputTokens, outputTokens, reasoningTokens, totalTokens }
     : undefined;
+  const finish = gemini ? candidate.finishReason : candidate.finish_reason;
+  const blocked = gemini && typeof object(data.promptFeedback).blockReason === "string" &&
+    object(data.promptFeedback).blockReason !== "BLOCK_REASON_UNSPECIFIED";
+  if (message.refusal || blocked || ["content_filter","SAFETY","RECITATION","BLOCKLIST","PROHIBITED_CONTENT","SPII"].includes(String(finish))) {
+    throw new ProviderError("refusal", {usage:normalizedUsage});
+  }
   const cleanText = rawText.replace(/<(think|thinking|analysis|reasoning)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
   const text = /<\/(?:think|thinking|analysis|reasoning)\b/i.test(cleanText)
     ? ""

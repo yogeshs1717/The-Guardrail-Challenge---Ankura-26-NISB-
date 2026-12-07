@@ -3,10 +3,18 @@ export interface ModelMessage {
   readonly content: string;
 }
 
+export interface ModelAttempt {
+  readonly latencyMs: number;
+  readonly estimatedTokens: number;
+  readonly usage?: ModelReply["usage"];
+  readonly error?: string;
+}
+
 export interface ModelRequest {
   readonly messages: readonly ModelMessage[];
   readonly maxOutputTokens: number;
   readonly signal?: AbortSignal;
+  readonly observeAttempt?: (attempt: ModelAttempt) => void;
 }
 
 export interface ModelReply {
