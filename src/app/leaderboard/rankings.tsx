@@ -31,11 +31,11 @@ export function Rankings() {
   }
   return <section ref={stage} className="projector">
     <p className="eyebrow">The Dead Letter Office</p>
-    <h1>Live Rankings</h1>
+    <h1>Final Results</h1>
     {board && <p>{board.event.name} · {board.event.status === "registration" ? "Awaiting opening" : board.event.status}</p>}
     <button type="button" className="text-button" onClick={() => void fullScreen()}>Toggle full screen</button>
     {error && <p role="status">{error}</p>}
-    {board && (!board.published ? <p>Standings are private for this event.</p> : !board.results.length ? <p>Rankings will appear when the event starts.</p> :
+    {board && (!board.published ? <p>Standings are private for this event.</p> : !board.results.length ? <p>No results were recorded for this event.</p> :
       <div className="table-scroll"><table><thead><tr><th>Rank</th><th>Team</th><th>Points</th><th>Recovered</th><th>Last solve</th></tr></thead>
         <tbody>{board.results.map(row => <tr key={row.rank}><td>{row.rank}</td><th scope="row">{row.name}</th><td>{row.points}</td><td>{row.solves}</td><td>{row.lastSolve ? new Date(row.lastSolve).toLocaleTimeString() : "—"}</td></tr>)}</tbody>
       </table></div>)}

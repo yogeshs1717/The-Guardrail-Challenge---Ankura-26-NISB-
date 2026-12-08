@@ -22,7 +22,6 @@ export async function configuredGame() {
     pool: gamePool(),
     eventId: await currentEventId(),
     flagKey: Buffer.from(key, "hex"),
-    showStandings: process.env.GAME_PUBLIC_LEADERBOARD === "1",
     flagAttemptsPerMinute: integer(process.env.GAME_FLAG_RPM, "GAME_FLAG_RPM", 6, 1, 60),
     resolveModel: resolveGameModel,
   });

@@ -13,8 +13,8 @@ export async function GET() {
     const id = await currentEventId();
     const event = await readEvent(pool,id);
     const view = eventView(event,await databaseNow(pool));
-    const published = event.public_board ?? process.env.GAME_PUBLIC_LEADERBOARD === "1";
-    const results = published && view.status !== "registration"
+    const published = view.status === "ended" && (event.public_board ?? process.env.GAME_PUBLIC_LEADERBOARD === "1");
+    const results = published
       ? (await eventResults(pool,id,true)).map(({rank,name,points,solves,lastSolve}) => ({rank,name,points,solves,lastSolve}))
       : [];
     return json({ event:view, published, results });

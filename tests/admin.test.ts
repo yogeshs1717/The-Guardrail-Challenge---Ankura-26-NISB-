@@ -192,16 +192,24 @@ test("PostgreSQL organizer workflow: auth, draft versions, playground isolation,
       "insert into guardrail.challenge_templates(name,dispatches) values($1,$2::jsonb) returning id",
       [seriesName,JSON.stringify(templateSnapshot)]);
     const fromTemplate = (await createOrganizerEvent(pool,{name:seriesName+" template run",kind:"competition"})).id;
-    assert.ok((await dashboard(pool,fromTemplate)).current?.templates.some(row => row.id === template.id && row.dispatchCount === 3));
+    const templatePicker = (await dashboard(pool,fromTemplate)).current!;
+    assert.ok(templatePicker.templates.some(row => row.id === template.id && row.dispatchCount === 3));
+    assert.equal(templatePicker.reusableChallenges.some(row => row.eventId === kept),false);
     const imported = await challengeAction(pool,fromTemplate,"add-template",{template:template.id});
     assert.ok("dispatches" in imported && imported.dispatches);
     assert.deepEqual(imported.dispatches.map(row=>({ ...row,id:undefined,event_id:undefined })),templateSnapshot);
     assert.ok(imported.dispatches.every((row,index) => row.id !== archivedDashboard.current?.dispatches[index].id));
     await assert.rejects(challengeAction(pool,fromTemplate,"add-template",{template:template.id}),{status:409});
     assert.equal((await dashboard(pool,fromTemplate)).current?.dispatches.length,3);
-    await challengeAction(pool,fromTemplate,"delete-challenge",{dispatch:imported.dispatches[0].id,confirm:"DELETE"});
+    for (const item of imported.dispatches.slice(1)) {
+      await challengeAction(pool,fromTemplate,"delete-challenge",{dispatch:item.id,confirm:"DELETE"});
+    }
+    const completedSet = await challengeAction(pool,fromTemplate,"add-template",{template:template.id});
+    assert.ok("dispatches" in completedSet && completedSet.dispatches?.length === 2);
+    const completedDraft = (await dashboard(pool,fromTemplate)).current!;
+    assert.deepEqual(completedDraft.dispatches.map(row => row.id),[imported.dispatches[0].id,...completedSet.dispatches.map(row => row.id)]);
     const freshTemplateEvent = (await createOrganizerEvent(pool,{name:seriesName+" second template run",kind:"competition"})).id;
-    const reapplied = await challengeAction(pool,freshTemplateEvent,"add-template",{template:template.id});
+    const reapplied = await challengeAction(pool,freshTemplateEvent,"copy-challenge",{sourceEvent:kept,dispatch:archivedDashboard.current!.dispatches[1].id});
     assert.ok("dispatches" in reapplied && reapplied.dispatches?.length === 3);
     await eventAction(pool,freshTemplateEvent,"start",{});
     await assert.rejects(challengeAction(pool,freshTemplateEvent,"add-template",{template:template.id}),{status:409});

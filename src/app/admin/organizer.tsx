@@ -226,15 +226,15 @@ export function Organizer() {
                 const fields = formValues(form);
                 const source = cur.reusableChallenges.find(challenge => challenge.id === fields.source);
                 if (!source) return;
-                const result = await run<{dispatch:SavedDispatch}>("copy-challenge",{sourceEvent:source.eventId,dispatch:source.id},false);
-                if (!result) return;
-                const copy = result.dispatch;
+                const result = await run<{dispatch?:SavedDispatch;dispatches?:SavedDispatch[]}>("copy-challenge",{sourceEvent:source.eventId,dispatch:source.id},false);
+                const copies = result?.dispatches ?? (result?.dispatch ? [result.dispatch] : []);
+                if (!copies.length) return;
                 setData(previous => {
                   if (!previous?.current || previous.current.event.id !== id) return previous;
-                  return { ...previous, current: { ...previous.current, dispatches: [...previous.current.dispatches,copy] } };
+                  return { ...previous, current: { ...previous.current, dispatches: [...previous.current.dispatches,...copies] } };
                 });
-                setDispatch(copy.id);
-                setMessage("Challenge copied to this event.");
+                setDispatch(copies[0].id);
+                setMessage(result?.dispatches ? "Template dispatches added to this event." : "Challenge copied to this event.");
                 form.reset();
               }}>
                 <label>Saved challenge<select name="source" aria-label="Saved challenge" defaultValue="" required disabled={busy}>
@@ -318,7 +318,7 @@ export function Organizer() {
             {cur.event.archived_at ? <>
               <p>Archived results for {cur.event.name}</p>
               {canCreateRound && <button type="button" disabled={busy} onClick={() => void createNextRound()}>Create next round</button>}
-            </> : <p><a href="/leaderboard">Open projector leaderboard</a></p>}
+            </> : cur.view.status === "ended" && cur.event.public_board ? <p><a href="/leaderboard">Open public final results</a></p> : null}
             <ol>{cur.results.map(entry => <li key={entry.rank}>{entry.name} · {entry.points} points · {entry.solves} recovered</li>)}</ol>
             {cur.view.status === "ended" && <a className="archive-button" href={`/api/admin?event=${id}&export=1`}>Export final results (CSV)</a>}
           </>}
@@ -350,7 +350,7 @@ export function Organizer() {
               <label>Gameplay duration in minutes<input name="duration" type="number" min={1} max={480} required defaultValue={cur.event.duration_minutes}/></label>
               <label>Fixed bonus per solve<input name="bonus" type="number" min={0} max={100000} required defaultValue={cur.event.solve_bonus}/></label>
               <label>Sequential dispatch unlocks<input name="sequential" type="checkbox" defaultChecked={cur.event.sequential}/></label>
-              <label>Publish ranks, names, points and solve times<input name="publicBoard" type="checkbox" defaultChecked={cur.event.public_board ?? false}/></label>
+              <label>Publish final results after the event<input name="publicBoard" type="checkbox" defaultChecked={cur.event.public_board ?? false}/></label>
               <button className="archive-button">Save event settings</button>
             </fieldset></form>
           </>}

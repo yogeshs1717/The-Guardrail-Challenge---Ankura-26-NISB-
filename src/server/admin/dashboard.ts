@@ -39,7 +39,10 @@ export async function dashboard(pool:Pool,id?:string) {
     event.status === "draft" ? pool.query<{ id:string; eventId:string; eventName:string; title:string; enabled:boolean }>(`
       select d.id,e.id as "eventId",e.name as "eventName",d.title,d.enabled
       from guardrail.dispatches d join guardrail.events e on e.id=d.event_id
-      where e.id<>$1 order by e.name,e.id,d.position`,[selected]) : null,
+      where e.id<>$1 and not exists (
+        select 1 from guardrail.challenge_templates t cross join lateral jsonb_array_elements(t.dispatches) item
+        where lower(item->>'title')=lower(d.title)
+      ) order by e.name,e.id,d.position`,[selected]) : null,
     event.status === "draft" ? pool.query<{id:string;name:string;dispatchCount:number}>(`
       select id,name,jsonb_array_length(dispatches) as "dispatchCount"
       from guardrail.challenge_templates order by name,id`) : null,

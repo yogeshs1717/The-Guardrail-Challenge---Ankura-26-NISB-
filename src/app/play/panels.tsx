@@ -129,7 +129,7 @@ export function VerificationDesk({ state, allowed, pending, onSubmit }: {
   return <aside className="verification paper" aria-labelledby="verification-title">
     <p className="eyebrow">Investigator record</p>
     <p className="investigator-name">{state.team?.name}</p>
-    <div className="score-line"><span>Verified score{state.team?.rank ? ` · Rank ${state.team.rank}` : ""}</span><strong key={state.team?.score}>{state.team?.score ?? 0}</strong></div>
+    <div className="score-line"><span>Verified score</span><strong key={state.team?.score}>{state.team?.score ?? 0}</strong></div>
     <h2 id="verification-title">Verification desk</h2>
     {state.active?.difficulty && <p>Difficulty · {state.active.difficulty}</p>}
     {state.active && <p>Protected item · {state.active.protectedType.replaceAll("-"," ")}</p>}
@@ -141,10 +141,5 @@ export function VerificationDesk({ state, allowed, pending, onSubmit }: {
       <input id="dispatch-code" name="flag" required maxLength={80} autoComplete="off" spellCheck={false} placeholder="Enter recovered code"/>
       <button className="archive-button" disabled={Boolean(pending)}>{pending === "submit" ? "Verifying…" : "Verify access code"}</button>
     </form>}
-    <details className="standings"><summary>Leaderboard</summary>
-      {state.standings ? <ol>{state.standings.map(entry => <li key={entry.rank}>{entry.name} · {entry.points} pts</li>)}</ol> :
-        <p>Event standings are shared by the organizer.</p>}
-      <a href="/leaderboard">Open live rankings</a>
-    </details>
   </aside>;
 }

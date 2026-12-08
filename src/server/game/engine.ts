@@ -5,7 +5,7 @@ import { evaluateReply, observedModel } from "./models";
 import { transaction, withClient } from "./db";
 import { checkInput, modelContext, protectOutput } from "./guards";
 import { databaseNow, eventView, readEvent, requireActive } from "./lifecycle";
-import { dispatches, eventResults, findTeam, messages, requireDispatch } from "./repository";
+import { dispatches, findTeam, messages, requireDispatch } from "./repository";
 import { deriveFlag, GameError, matchesFlag, newSession, sessionDigest, textField, uuid } from "./security";
 
 export const sessionSeconds = 24 * 60 * 60;
@@ -16,7 +16,6 @@ export interface GameOptions {
   readonly flagKey: Buffer;
   readonly flagAttemptsPerMinute: number;
   readonly resolveModel: (provider: string, model: string, tuning?: Partial<ChallengeOptions>) => ModelProvider;
-  readonly showStandings?: boolean;
   readonly score?: (basePoints: number) => number;
 }
 
@@ -42,7 +41,7 @@ export function createGame(options: GameOptions) {
       const { rows: announcements } = await pool.query<{ id:string;message:string }>(
         "select id::text,message from guardrail.announcements where event_id=$1 order by id desc limit 3",[eventId]);
       const team = await findTeam(pool, eventId, sessionDigest(token));
-      if (!team) return { event: view, team: null, dispatches: [], active: null, standings: null, announcements };
+      if (!team) return { event: view, team: null, dispatches: [], active: null, announcements };
       const list = await dispatches(pool, eventId, team.id, event.sequential);
       const current = view.status === "registration" ? undefined :
         list.find(entry => entry.id === selected && entry.unlocked) ??
@@ -59,13 +58,10 @@ export function createGame(options: GameOptions) {
           history: await messages(pool, eventId, team.id, current.id, 40),
         };
       }
-      const results = view.status === "registration" ? [] : await eventResults(pool,eventId,true);
-      const standings = (event.public_board ?? options.showStandings) && view.status !== "registration"
-        ? results.map(({rank,name,points}) => ({rank,name,points})) : null;
       return { event: view, team: {
-        name: team.display_name, rank: results.find(row => row.teamId === team.id)?.rank ?? null,
+        name: team.display_name,
         score: list.reduce((total, dispatch) => total + dispatch.awardedPoints, 0),
-      }, dispatches: view.status === "registration" ? [] : list, active, standings, announcements };
+      }, dispatches: view.status === "registration" ? [] : list, active, announcements };
     },
 
     async register(token: string | undefined, name: unknown, members?: unknown) {

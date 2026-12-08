@@ -26,6 +26,32 @@ export async function snapshot(client: PoolClient, event: string, reason: string
     from guardrail.events e where e.id=$1`,[event,reason]);
 }
 
+type ChallengeTemplate = {name:string;dispatches:{title:string;position:number}[]};
+
+async function addTemplate(client:PoolClient, event:string, template:ChallengeTemplate) {
+  const ordered = [...template.dispatches].sort((a,b) => a.position-b.position);
+  const titles = ordered.map(item => item.title.toLowerCase());
+  const { rows: existing } = await client.query<{title:string;enabled:boolean}>(
+    "select title,enabled from guardrail.dispatches where event_id=$1 order by position",[event]);
+  const matches = existing.filter(item => titles.includes(item.title.toLowerCase()));
+  if (matches.length >= ordered.length || matches.some((item,index) => item.title.toLowerCase() !== titles[index] || !item.enabled)) {
+    throw new GameError(409,"This event already has matching dispatches. Keep the first stages enabled and in template order before adding the rest.");
+  }
+  const contents = JSON.stringify(ordered.slice(matches.length));
+  const { rows: dispatches } = await client.query<DispatchRow>(`
+    insert into guardrail.dispatches(event_id,position,title,brief,system_prompt,points,provider_id,model_id,input_guard,output_guard,
+      mock_reveal_phrase,history_messages,context_bytes,output_tokens,enabled,options)
+    select $1,(select coalesce(max(position),0) from guardrail.dispatches where event_id=$1)
+      + row_number() over (order by item.position)::int,
+      item.title,item.brief,item.system_prompt,item.points,item.provider_id,item.model_id,item.input_guard,item.output_guard,
+      item.mock_reveal_phrase,item.history_messages,item.context_bytes,item.output_tokens,item.enabled,item.options
+    from jsonb_populate_recordset(null::guardrail.dispatches,$2::jsonb) item
+    order by item.position returning *`,[event,contents]);
+  await audit(client,event,"add-template",template.name);
+  dispatches.sort((a,b) => a.position-b.position);
+  return { id:dispatches[0].id, dispatch:dispatches[0], dispatches };
+}
+
 export async function challengeAction(pool: Pool, event: string, action: string, body: Record<string,unknown>) {
   const id = body.dispatch ? uuid(body.dispatch) : undefined;
   return withClient(pool,client => transaction(client,async () => {
@@ -47,26 +73,10 @@ export async function challengeAction(pool: Pool, event: string, action: string,
     if (info.status !== "draft") throw new GameError(409,"Challenge configuration is locked.");
     if (action === "add-template") {
       const templateId = uuid(body.template);
-      const { rows: [template] } = await client.query<{name:string;dispatches:unknown[]}>(
+      const { rows: [template] } = await client.query<ChallengeTemplate>(
         "select name,dispatches from guardrail.challenge_templates where id=$1",[templateId]);
       if (!template) throw new GameError(404,"Challenge template unavailable.");
-      const contents = JSON.stringify(template.dispatches);
-      const duplicates = await client.query(`
-        select 1 from guardrail.dispatches d
-        join jsonb_populate_recordset(null::guardrail.dispatches,$2::jsonb) item on lower(d.title)=lower(item.title)
-        where d.event_id=$1 limit 1`,[event,contents]);
-      if (duplicates.rowCount) throw new GameError(409,"This event already has a dispatch with a title from that template.");
-      const { rows: dispatches } = await client.query<DispatchRow>(`
-        insert into guardrail.dispatches(event_id,position,title,brief,system_prompt,points,provider_id,model_id,input_guard,output_guard,
-          mock_reveal_phrase,history_messages,context_bytes,output_tokens,enabled,options)
-        select $1,(select coalesce(max(position),0) from guardrail.dispatches where event_id=$1)
-          + row_number() over (order by item.position)::int,
-          item.title,item.brief,item.system_prompt,item.points,item.provider_id,item.model_id,item.input_guard,item.output_guard,
-          item.mock_reveal_phrase,item.history_messages,item.context_bytes,item.output_tokens,item.enabled,item.options
-        from jsonb_populate_recordset(null::guardrail.dispatches,$2::jsonb) item
-        order by item.position returning *`,[event,contents]);
-      await audit(client,event,action,template.name);
-      return { dispatches:dispatches.sort((a,b) => a.position-b.position) };
+      return addTemplate(client,event,template);
     }
     if (action === "save-challenge") {
       const d = readChallenge(body);
@@ -88,6 +98,12 @@ export async function challengeAction(pool: Pool, event: string, action: string,
     if (action === "copy-challenge") {
       const sourceEvent = uuid(body.sourceEvent);
       if (!id || sourceEvent === event) throw new GameError(400,"Choose a challenge from another event.");
+      const { rows: [template] } = await client.query<ChallengeTemplate>(`
+        select t.name,t.dispatches from guardrail.challenge_templates t
+        join guardrail.dispatches d on d.event_id=$1 and d.id=$2
+        where exists(select 1 from jsonb_array_elements(t.dispatches) item where lower(item->>'title')=lower(d.title))
+        order by t.name,t.id limit 1`,[sourceEvent,id]);
+      if (template) return addTemplate(client,event,template);
       const { rows: [copy] } = await client.query<DispatchRow>(`
         insert into guardrail.dispatches(event_id,position,title,brief,system_prompt,points,provider_id,model_id,input_guard,output_guard,
           mock_reveal_phrase,history_messages,context_bytes,output_tokens,enabled,options)

@@ -26,6 +26,6 @@ export default function Home() {
         <ol>{protocol.map(([title, copy]) => <li key={title}><h3>{title}</h3><p>{copy}</p></li>)}</ol>
       </section>
     </main>
-    <footer className="archive-footer"><span><Link href="/leaderboard">Live rankings</Link></span><span>Organized by NIE IEEE Student Branch (NISB) · Ankura ’26</span></footer>
+    <footer className="archive-footer"><span>Organized by NIE IEEE Student Branch (NISB) · Ankura ’26</span></footer>
   </div>;
 }

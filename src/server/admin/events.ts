@@ -10,8 +10,8 @@ export async function createOrganizerEvent(pool: Pool, body: Record<string,unkno
   const kind = choice(body.kind,["test","competition"],"event type");
   return withClient(pool,client => transaction(client,async () => {
     const { rows: [event] } = await client.query<{ id:string }>(`
-      insert into guardrail.events(name,kind,registration_open,public_board) values($1,$2,false,$3) returning id`,
-    [name,kind,kind === "competition"]);
+      insert into guardrail.events(name,kind,registration_open,public_board) values($1,$2,false,false) returning id`,
+    [name,kind]);
     await audit(client,event.id,"create-event");
     return event;
   }));
