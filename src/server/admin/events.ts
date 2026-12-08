@@ -24,13 +24,41 @@ export async function eventAction(pool: Pool, id: string, action: string, body: 
     return {};
   }
   return withClient(pool,client => transaction(client,async () => {
-    if (["select-event","delete-event","archive-event"].includes(action)) await client.query("select pg_advisory_xact_lock(23345123)");
+    if (["select-event","delete-event","archive-event","next-round"].includes(action)) await client.query("select pg_advisory_xact_lock(23345123)");
     const event = await readEvent(client,id,"update");
-    if (event.archived_at) throw new GameError(409,"Archived events are read-only.");
+    if (event.archived_at && action !== "next-round") throw new GameError(409,"Archived events are read-only.");
     const view = eventView(event,await databaseNow(client));
     let detail = "";
     const update = async (query:string, args:unknown[] = []) => client.query(query,[id,...args]);
     switch (action) {
+      case "next-round": {
+        if (event.kind !== "competition" || view.status !== "ended") {
+          throw new GameError(409,"Finish the competition before creating its next round.");
+        }
+        const enabled = await update("select 1 from guardrail.dispatches where event_id=$1 and enabled limit 1");
+        if (!enabled.rowCount) throw new GameError(409,"This competition has no enabled dispatches to copy.");
+        const base = event.name.replace(/ - Round \d+$/,"").slice(0,80).trimEnd();
+        const prefix = base+" - Round ";
+        const { rows: existing } = await client.query<{name:string}>(
+          "select name from guardrail.events where left(name,length($1::text))=$1",[prefix]);
+        let number = 2;
+        for (const { name } of existing) {
+          const suffix = name.slice(prefix.length);
+          if (/^\d{1,9}$/.test(suffix)) number = Math.max(number,Number(suffix)+1);
+        }
+        const { rows: [round] } = await client.query<{ id:string }>(`
+          insert into guardrail.events(name,kind,registration_open,participation,max_team_size,duration_minutes,solve_bonus,sequential,public_board)
+          select $2,kind,false,participation,max_team_size,duration_minutes,solve_bonus,sequential,public_board
+          from guardrail.events where id=$1 returning id`,[id,prefix+number]);
+        await update(`
+          insert into guardrail.dispatches(event_id,position,title,brief,system_prompt,points,provider_id,model_id,input_guard,output_guard,
+            mock_reveal_phrase,history_messages,context_bytes,output_tokens,enabled,options)
+          select $2,position,title,brief,system_prompt,points,provider_id,model_id,input_guard,output_guard,
+            mock_reveal_phrase,history_messages,context_bytes,output_tokens,enabled,options
+          from guardrail.dispatches where event_id=$1`,[round.id]);
+        await audit(client,round.id,action,"Copied from "+event.name+" ("+id+")");
+        return round;
+      }
       case "select-event": {
         const { rows: [prior] } = await client.query<{ id: string; status:string; closes_at:Date | null }>(`
           select e.id,e.status,e.closes_at from guardrail.events e where e.id=coalesce((select event_id from guardrail.active_event where singleton),$1::uuid) for share of e`,

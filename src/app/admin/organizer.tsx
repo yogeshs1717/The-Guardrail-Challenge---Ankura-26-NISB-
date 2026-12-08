@@ -62,6 +62,7 @@ export function Organizer() {
   const cur = selected && data?.current?.event.id !== selected ? null : data?.current;
   const id = cur?.event.id ?? "";
   const currentDraft = cur?.event.status === "draft";
+  const canCreateRound = cur?.event.kind === "competition" && cur.view.status === "ended" && cur.dispatches.some(item => item.enabled);
   const chosen = cur?.dispatches.find(value => value.id === dispatch);
   async function run<T extends object>(action:string,args:Record<string,unknown> = {}, refresh = true) {
     setBusy(true); setError(""); setMessage("");
@@ -99,6 +100,17 @@ export function Organizer() {
     if (action === "delete-team" && result) setCode("");
     if (result?.code) setCode(result.code);
     if (result) setMessage("Change recorded.");
+  }
+
+  async function createNextRound() {
+    const result = await run<{id:string}>("next-round",{},false);
+    if (!result?.id) return;
+    setSelected(result.id);
+    setSection("Event Overview");
+    setDispatch("");
+    setTest(null);
+    setCode("");
+    setMessage("Next round created. Select it for players when ready.");
   }
 
   async function removeEvent(action: "delete-event" | "archive-event", name: string) {
@@ -167,6 +179,7 @@ export function Organizer() {
                 <button disabled={busy} onClick={() => void run("registration",{open:!cur.event.registration_open})}>{cur.event.registration_open ? "Close" : "Open"} registration</button>
                 <button disabled={busy} onClick={() => void confirmAction("start","Start the event and lock the challenge configuration?","START")}>Start event</button>
               </>}
+              {canCreateRound && <button type="button" disabled={busy} onClick={() => void createNextRound()}>Create next round</button>}
               {cur.view.status === "active" && <button disabled={busy} onClick={() => void run("pause")}>Pause event</button>}
               {cur.view.status === "paused" && <button disabled={busy} onClick={() => void run("resume")}>Resume event</button>}
               {cur.event.status !== "ended" && <button disabled={busy} onClick={() => void confirmAction("end","End this event? This closes gameplay.","END")}>End event</button>}
@@ -187,6 +200,26 @@ export function Organizer() {
             </select></label>
             {section === "Challenge Manager" && <>
               {!currentDraft && <p>Competitive configuration is locked. A paused event permits an audited emergency model assignment.</p>}
+              {currentDraft && cur.templates.length > 0 && <form key={id+"-template"} className="organizer-inline" onSubmit={async event => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const {template} = formValues(form);
+                const result = await run<{dispatches:SavedDispatch[]}>("add-template",{template},false);
+                if (!result?.dispatches.length) return;
+                setData(previous => {
+                  if (!previous?.current || previous.current.event.id !== id) return previous;
+                  return { ...previous, current: { ...previous.current, dispatches: [...previous.current.dispatches,...result.dispatches] } };
+                });
+                setDispatch(result.dispatches[0].id);
+                setMessage(`Added ${result.dispatches.length} dispatches from the template.`);
+                form.reset();
+              }}>
+                <label>Challenge template<select name="template" aria-label="Challenge template" defaultValue="" required disabled={busy}>
+                  <option value="" disabled>Select a saved template</option>
+                  {cur.templates.map(template => <option key={template.id} value={template.id}>{template.name} ({template.dispatchCount} dispatches)</option>)}
+                </select></label>
+                <button type="submit" disabled={busy}>Add all dispatches</button>
+              </form>}
               {currentDraft && cur.reusableChallenges.length > 0 && <form key={id} className="organizer-inline" onSubmit={async event => {
                 event.preventDefault();
                 const form = event.currentTarget;
@@ -282,7 +315,10 @@ export function Organizer() {
             <h3>Configuration versions</h3><ul>{cur.versions.map(item => <li key={item.version}>Version {item.version} · {item.reason} · {item.created_at}</li>)}</ul>
           </>}
           {section === "Leaderboard" && <>
-            {cur.event.archived_at ? <p>Archived results for {cur.event.name}</p> : <p><a href="/leaderboard">Open projector leaderboard</a></p>}
+            {cur.event.archived_at ? <>
+              <p>Archived results for {cur.event.name}</p>
+              {canCreateRound && <button type="button" disabled={busy} onClick={() => void createNextRound()}>Create next round</button>}
+            </> : <p><a href="/leaderboard">Open projector leaderboard</a></p>}
             <ol>{cur.results.map(entry => <li key={entry.rank}>{entry.name} · {entry.points} points · {entry.solves} recovered</li>)}</ol>
             {cur.view.status === "ended" && <a className="archive-button" href={`/api/admin?event=${id}&export=1`}>Export final results (CSV)</a>}
           </>}

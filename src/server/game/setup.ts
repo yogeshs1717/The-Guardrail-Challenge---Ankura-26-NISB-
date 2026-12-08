@@ -10,6 +10,7 @@ export async function migrate(pool: Pool) {
       ["guardrail.audit_log", "db/migrations/002_game.sql"],
       ["guardrail.admin_sessions", "db/migrations/003_organizer.sql"],
       ["guardrail.events", "db/migrations/004_event_archive.sql", "archived_at"],
+      ["guardrail.challenge_templates", "db/migrations/005_challenge_templates.sql"],
     ];
     await client.query("select pg_advisory_lock(51072432)");
     try {

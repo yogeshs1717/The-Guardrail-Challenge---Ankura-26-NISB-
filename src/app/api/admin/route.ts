@@ -10,8 +10,8 @@ import { gamePool } from "../../../server/game/db";
 import { GameError, uuid } from "../../../server/game/security";
 
 export const runtime = "nodejs";
-const eventActions = ["select-event","settings","registration","start","pause","resume","end","extend","announce","reset-test","eligibility","recover-team","delete-team","delete-event","archive-event"];
-const challengeActions = ["save-challenge","copy-challenge","duplicate","delete-challenge","move","emergency-model"];
+const eventActions = ["select-event","settings","registration","start","pause","resume","end","extend","announce","reset-test","eligibility","recover-team","delete-team","delete-event","archive-event","next-round"];
+const challengeActions = ["save-challenge","add-template","copy-challenge","duplicate","delete-challenge","move","emergency-model"];
 
 export async function GET(request: NextRequest) {
   try {

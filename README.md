@@ -86,6 +86,10 @@ In **Event Overview**, **Delete event** permanently removes an inactive test eve
 
 To reuse a challenge, select the destination draft event and open **Challenge Manager**. Pick a **Saved challenge** from another event and click **Copy challenge**. This creates an independent dispatch with the same settings and enabled state. Team data, chat, and scores stay with the source event.
 
+After a Competition event ends, use **Create next round** in **Event Overview** or its archived results. It makes a numbered draft with the same event settings and dispatches, fresh flags and no registrations or results. Select the new round for /play, open registration, and start it when teams have joined.
+
+In a draft event, **Challenge Manager ? Challenge template ? Add all dispatches** applies a saved set such as **The Black Seal Protocol**. The organizer-only library is stored separately in PostgreSQL. Applying a template creates editable copies in order and keeps the original template and prior results available. Run `npm.cmd run game -- migrate` before deploying template support. A PostgreSQL backup includes template content alongside event data.
+
 No runtime dependencies were added for the control centre. It uses separate hashed PostgreSQL-backed organizer sessions, event-scoped administration, participant-safe response data, and the existing provider runtime. Provider model pickers accept exact IDs from `LLM_GROQ_MODELS`, `LLM_CEREBRAS_MODELS`, `LLM_GEMINI_MODELS`, and `LLM_OPENAI_COMPATIBLE_MODELS`. Availability means server configuration is present. Check live compatibility separately before starting the event. Monitoring reports provider attempts, including retries, reserved estimates, provider token reports, errors, rate limits, latency and local queue depth.
 
 The production workflow was verified in Microsoft Edge with native PostgreSQL and the deterministic mock. [Organizer overview](docs/milestones-5-6/admin-overview.png) · [Mobile organizer overview](docs/milestones-5-6/admin-overview-mobile.png) · [Projector leaderboard](docs/milestones-5-6/leaderboard.png)

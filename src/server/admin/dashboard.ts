@@ -13,7 +13,7 @@ export async function dashboard(pool:Pool,id?:string) {
   const selected = id ?? active?.event_id ?? events.find(e => e.id === process.env.GAME_EVENT_ID)?.id ?? events[0]?.id;
   if (!selected) return { events, archived, current:null, providers:configuredProviders(), activeId:null };
   const event = await readEvent(pool,selected);
-  const [dispatches, teams, activity, monitoring, announcements, versions, activityLog, results, now, reusableChallenges] = await Promise.all([
+  const [dispatches, teams, activity, monitoring, announcements, versions, activityLog, results, now, reusableChallenges, templates] = await Promise.all([
     pool.query<DispatchRow>("select * from guardrail.dispatches where event_id=$1 order by position",[selected]),
     pool.query<{id:string;name:string;aliases:string[];eligibility:string;attempts:number;solves:number;recovered:string[]}>(`
       select t.id,t.display_name as name,t.member_aliases as aliases,t.eligibility,
@@ -40,9 +40,12 @@ export async function dashboard(pool:Pool,id?:string) {
       select d.id,e.id as "eventId",e.name as "eventName",d.title,d.enabled
       from guardrail.dispatches d join guardrail.events e on e.id=d.event_id
       where e.id<>$1 order by e.name,e.id,d.position`,[selected]) : null,
+    event.status === "draft" ? pool.query<{id:string;name:string;dispatchCount:number}>(`
+      select id,name,jsonb_array_length(dispatches) as "dispatchCount"
+      from guardrail.challenge_templates order by name,id`) : null,
   ]);
   return { events, archived, activeId:active?.event_id ?? process.env.GAME_EVENT_ID ?? null, providers:configuredProviders(), current:{
-    event, view:eventView(event,now), dispatches:dispatches.rows, reusableChallenges:reusableChallenges?.rows ?? [], teams:teams.rows, activity:activity.rows,
+    event, view:eventView(event,now), dispatches:dispatches.rows, reusableChallenges:reusableChallenges?.rows ?? [], templates:templates?.rows ?? [], teams:teams.rows, activity:activity.rows,
     monitoring:monitoring.rows, announcements:announcements.rows, versions:versions.rows, gameActivity:activityLog.rows, results,
   }};
 }

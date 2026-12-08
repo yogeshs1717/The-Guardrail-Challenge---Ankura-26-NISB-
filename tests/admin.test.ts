@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { Pool } from "pg";
 import { hashPassword, requireAdmin, signIn, signOut } from "../src/server/admin/auth";
@@ -146,9 +147,18 @@ test("PostgreSQL organizer workflow: auth, draft versions, playground isolation,
     await eventAction(pool,replay,"start",{});
     await assert.rejects(challengeAction(pool,replay,"copy-challenge",{sourceEvent:event,dispatch:first}),{status:409});
 
-    const kept = (await createOrganizerEvent(pool,{name:"Keep results",kind:"competition"})).id;
+    const seriesName = "Keep results "+randomUUID();
+    const kept = (await createOrganizerEvent(pool,{name:seriesName,kind:"competition"})).id;
+    for (const title of ["First case","Second case","Third case"]) await challengeAction(pool,kept,"save-challenge",{...example,title});
     await eventAction(pool,kept,"registration",{open:true});
-    await createGame({...options,eventId:kept}).register(undefined,"Retained Team");
+    const originalGame = createGame({...options,eventId:kept});
+    const oldSession = await originalGame.register(undefined,"Retained Team");
+    await assert.rejects(eventAction(pool,kept,"next-round",{}),{status:409});
+    await eventAction(pool,kept,"start",{});
+    const originalDispatch = (await originalGame.state(oldSession)).active!;
+    const originalCode = (await originalGame.chat(oldSession,originalDispatch.id,"archive label")).text.match(/GC-(?:[0-9A-F]{4}-){3}[0-9A-F]{4}/)?.[0];
+    assert.ok(originalCode);
+    assert.equal((await originalGame.submit(oldSession,originalDispatch.id,originalCode)).points,10);
     await assert.rejects(eventAction(pool,kept,"delete-event",deletion),{status:409});
     const archival = {confirm:"ARCHIVE EVENT"};
     await assert.rejects(eventAction(pool,kept,"archive-event",archival),{status:409});
@@ -159,6 +169,42 @@ test("PostgreSQL organizer workflow: auth, draft versions, playground isolation,
     assert.equal(archivedDashboard.archived.some(row => row.id === kept),true);
     assert.match(await exportResults(pool,kept),/Retained Team/);
     await assert.rejects(eventAction(pool,kept,"select-event",{}),{status:409});
+    const round = await eventAction(pool,kept,"next-round",{});
+    assert.ok("id" in round && round.id);
+    const draftRound = (await dashboard(pool,round.id)).current!;
+    assert.equal(draftRound.event.name,seriesName+" - Round 2");
+    assert.equal(draftRound.event.kind,"competition");
+    assert.equal(draftRound.event.registration_open,false);
+    assert.equal(draftRound.event.duration_minutes,archivedDashboard.current?.event.duration_minutes);
+    assert.notEqual(draftRound.dispatches[0].id,originalDispatch.id);
+    assert.deepEqual(draftRound.dispatches.map(row => ({ ...row,id:undefined,event_id:undefined })),
+      archivedDashboard.current?.dispatches.map(row => ({ ...row,id:undefined,event_id:undefined })));
+    assert.equal(draftRound.teams.length,0);
+    assert.equal(draftRound.results.length,0);
+    assert.equal((await createGame({...options,eventId:round.id}).state(oldSession)).team,null);
+    assert.match(await exportResults(pool,kept),/"Retained Team","10","1"/);
+    await eventAction(pool,round.id,"end",{confirm:"END"});
+    const furtherRound = await eventAction(pool,round.id,"next-round",{});
+    assert.ok("id" in furtherRound && furtherRound.id);
+    assert.equal((await dashboard(pool,furtherRound.id)).current?.event.name,seriesName+" - Round 3");
+    const templateSnapshot = archivedDashboard.current!.dispatches.map(row => ({...row,id:undefined,event_id:undefined}));
+    const { rows:[template] } = await pool.query<{id:string}>(
+      "insert into guardrail.challenge_templates(name,dispatches) values($1,$2::jsonb) returning id",
+      [seriesName,JSON.stringify(templateSnapshot)]);
+    const fromTemplate = (await createOrganizerEvent(pool,{name:seriesName+" template run",kind:"competition"})).id;
+    assert.ok((await dashboard(pool,fromTemplate)).current?.templates.some(row => row.id === template.id && row.dispatchCount === 3));
+    const imported = await challengeAction(pool,fromTemplate,"add-template",{template:template.id});
+    assert.ok("dispatches" in imported && imported.dispatches);
+    assert.deepEqual(imported.dispatches.map(row=>({ ...row,id:undefined,event_id:undefined })),templateSnapshot);
+    assert.ok(imported.dispatches.every((row,index) => row.id !== archivedDashboard.current?.dispatches[index].id));
+    await assert.rejects(challengeAction(pool,fromTemplate,"add-template",{template:template.id}),{status:409});
+    assert.equal((await dashboard(pool,fromTemplate)).current?.dispatches.length,3);
+    await challengeAction(pool,fromTemplate,"delete-challenge",{dispatch:imported.dispatches[0].id,confirm:"DELETE"});
+    const freshTemplateEvent = (await createOrganizerEvent(pool,{name:seriesName+" second template run",kind:"competition"})).id;
+    const reapplied = await challengeAction(pool,freshTemplateEvent,"add-template",{template:template.id});
+    assert.ok("dispatches" in reapplied && reapplied.dispatches?.length === 3);
+    await eventAction(pool,freshTemplateEvent,"start",{});
+    await assert.rejects(challengeAction(pool,freshTemplateEvent,"add-template",{template:template.id}),{status:409});
     await pool.query("update guardrail.admin_sessions set expires_at=clock_timestamp()-interval '1 second' where token_hash=$1",[owner]);
     await assert.rejects(requireAdmin(pool,token),{status:401});
     await signOut(pool,owner);

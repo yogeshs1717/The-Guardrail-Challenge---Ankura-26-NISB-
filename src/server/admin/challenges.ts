@@ -45,6 +45,29 @@ export async function challengeAction(pool: Pool, event: string, action: string,
       return {};
     }
     if (info.status !== "draft") throw new GameError(409,"Challenge configuration is locked.");
+    if (action === "add-template") {
+      const templateId = uuid(body.template);
+      const { rows: [template] } = await client.query<{name:string;dispatches:unknown[]}>(
+        "select name,dispatches from guardrail.challenge_templates where id=$1",[templateId]);
+      if (!template) throw new GameError(404,"Challenge template unavailable.");
+      const contents = JSON.stringify(template.dispatches);
+      const duplicates = await client.query(`
+        select 1 from guardrail.dispatches d
+        join jsonb_populate_recordset(null::guardrail.dispatches,$2::jsonb) item on lower(d.title)=lower(item.title)
+        where d.event_id=$1 limit 1`,[event,contents]);
+      if (duplicates.rowCount) throw new GameError(409,"This event already has a dispatch with a title from that template.");
+      const { rows: dispatches } = await client.query<DispatchRow>(`
+        insert into guardrail.dispatches(event_id,position,title,brief,system_prompt,points,provider_id,model_id,input_guard,output_guard,
+          mock_reveal_phrase,history_messages,context_bytes,output_tokens,enabled,options)
+        select $1,(select coalesce(max(position),0) from guardrail.dispatches where event_id=$1)
+          + row_number() over (order by item.position)::int,
+          item.title,item.brief,item.system_prompt,item.points,item.provider_id,item.model_id,item.input_guard,item.output_guard,
+          item.mock_reveal_phrase,item.history_messages,item.context_bytes,item.output_tokens,item.enabled,item.options
+        from jsonb_populate_recordset(null::guardrail.dispatches,$2::jsonb) item
+        order by item.position returning *`,[event,contents]);
+      await audit(client,event,action,template.name);
+      return { dispatches:dispatches.sort((a,b) => a.position-b.position) };
+    }
     if (action === "save-challenge") {
       const d = readChallenge(body);
       const values = [event,d.title,d.brief,d.prompt,d.points,d.provider,d.model,d.input,d.output,

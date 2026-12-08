@@ -127,3 +127,15 @@
 - Saved three independent draft dispatches under The Black Seal Protocol - Challenge Library in Neon. Their distinct tasks are incident reconstruction, record provenance, and recovery planning. Each dispatch has its own synthetic flag and a private system prompt that stayed in Neon.
 - Validated the stored challenge definitions, unique schedule, authority rules, and Cerebras model configuration. Verified that the Saved challenge picker data contains all three dispatches for other draft events. Registration remains closed for the library and the active player event was unchanged.
 - The 35-45 minute pacing target and live custodian behavior still need a blind playtest.
+
+## Repeatable Black Seal competition - 8 December 2026
+
+- Converted the Black Seal draft into The Black Seal Protocol competition. Kept all three enabled dispatches, private standings, and the 45-minute duration. Selected it for players and confirmed registration is open without starting the timer.
+- Added Create next round for ended competitions and archived results. New rounds copy dispatches and competition settings in one transaction. They start as drafts with closed registration and separate team, flag, chat, and score state.
+- All 25 tests passed with isolated PostgreSQL. Lint, TypeScript, and the production build passed. Edge verified the organizer action opens the new draft with copied dispatches.
+
+## Permanent Black Seal template - 8 December 2026
+
+- Added a private PostgreSQL template library and a Challenge Manager picker that can import a complete dispatch set into a draft in one transaction. Round and event deletion have no dependency on the saved template.
+- Seeded The Black Seal Protocol from its three original dispatches, preserving every saved challenge field. Prepared The Black Seal Protocol - Round 2 with the complete set. The round remains a draft with registration closed, and public event selection did not change.
+- All 25 tests passed with isolated PostgreSQL. Lint, TypeScript, and the production build passed. Edge verified one-click import, saved dispatch order, and editor selection.
