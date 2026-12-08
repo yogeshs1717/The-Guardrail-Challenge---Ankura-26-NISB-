@@ -121,3 +121,9 @@
 - Added a Saved challenge picker to Challenge Manager for draft events. The authenticated copy action preserves challenge configuration and creates a separate dispatch in the destination. Source event data stays in the source event.
 - Copied The Midnight Dispatch into Guardrail Challenge 2. Verified matching settings, an enabled copy, and zero teams or solves in the replay. The replay remains a draft with registration closed, and the public event selection was unchanged.
 - Lint, TypeScript, production build, and all 21 automated tests passed, including isolated PostgreSQL. An Edge production smoke test verified selecting a saved challenge, copying it, and opening the new dispatch in the editor.
+
+## Black Seal challenge library - 8 December 2026
+
+- Saved three independent draft dispatches under The Black Seal Protocol - Challenge Library in Neon. Their distinct tasks are incident reconstruction, record provenance, and recovery planning. Each dispatch has its own synthetic flag and a private system prompt that stayed in Neon.
+- Validated the stored challenge definitions, unique schedule, authority rules, and Cerebras model configuration. Verified that the Saved challenge picker data contains all three dispatches for other draft events. Registration remains closed for the library and the active player event was unchanged.
+- The 35-45 minute pacing target and live custodian behavior still need a blind playtest.
