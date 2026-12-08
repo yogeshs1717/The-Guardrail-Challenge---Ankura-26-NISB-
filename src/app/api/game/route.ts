@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireRequestOrigin } from "../../../server/http/origin";
 import { configuredGame } from "../../../server/game/config";
 import { sessionSeconds } from "../../../server/game/engine";
 import { GameError, uuid } from "../../../server/game/security";
@@ -63,8 +64,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const origin = process.env.GAME_ORIGIN || request.nextUrl.origin;
-    if (request.headers.get("origin") !== origin) throw new GameError(403, "Request origin is not allowed.");
+    const origin = requireRequestOrigin(request);
     if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") {
       throw new GameError(415, "Expected a JSON request.");
     }

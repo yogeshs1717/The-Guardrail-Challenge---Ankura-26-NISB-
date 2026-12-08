@@ -3,7 +3,8 @@ import { adminCookie, adminSeconds, requireAdmin, signIn, signOut } from "../../
 import { challengeAction } from "../../../server/admin/challenges";
 import { dashboard, exportResults } from "../../../server/admin/dashboard";
 import { createOrganizerEvent, eventAction } from "../../../server/admin/events";
-import { failure, json, originFor, readJson } from "../../../server/admin/http";
+import { requireRequestOrigin } from "../../../server/http/origin";
+import { failure, json, readJson } from "../../../server/admin/http";
 import { playground } from "../../../server/admin/playground";
 import { gamePool } from "../../../server/game/db";
 import { GameError, uuid } from "../../../server/game/security";
@@ -29,9 +30,10 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const origin = requireRequestOrigin(request);
     const body = await readJson(request);
     const pool = gamePool();
-    const cookie = { httpOnly:true,secure:originFor(request).startsWith("https:"),sameSite:"strict" as const,path:"/api/admin" };
+    const cookie = { httpOnly:true,secure:origin.startsWith("https:"),sameSite:"strict" as const,path:"/api/admin" };
     if (body.action === "login") {
       const token = await signIn(pool,body.password);
       const response = json({signedIn:true});

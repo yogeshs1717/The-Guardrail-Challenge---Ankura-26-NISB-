@@ -101,7 +101,7 @@ Use `.env.local` as the single local settings file for the game and benchmarks. 
 | `DATABASE_URL` | Server-only PostgreSQL connection string. Use a direct or session-pooled connection. |
 | `FLAG_HMAC_KEY` | Stable server-only key as 64 hexadecimal characters. Keep the same key throughout an event and across restarts. |
 | `GAME_EVENT_ID` | UUID of the event this instance serves. |
-| `GAME_ORIGIN` | Exact browser origin for POST requests. Set it to the HTTPS public origin behind a proxy. For local development it can be omitted to use the request URL's origin. |
+| `GAME_ORIGIN` | Public HTTPS origin for POST requests behind a proxy. For local development, leave it blank to use the browser-facing request host, including the port. |
 | `GAME_FLAG_RPM` | Rolling flag attempts per minute per team, across all dispatches. Default is 6. |
 | `LLM_BASE_URL`, `LLM_API_KEY` | Global fallbacks for server-side overrides. Prefer provider-specific settings when benchmarking several services. |
 

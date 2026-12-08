@@ -6,12 +6,7 @@ export function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export function originFor(request: NextRequest) {
-  return process.env.GAME_ORIGIN || request.nextUrl.origin;
-}
-
 export async function readJson(request: NextRequest, max = 48_000) {
-  if (request.headers.get("origin") !== originFor(request)) throw new GameError(403, "Request origin is not allowed.");
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") throw new GameError(415, "Expected JSON.");
   const reader = request.body?.getReader();
   if (!reader) throw new GameError(400, "Expected JSON.");
